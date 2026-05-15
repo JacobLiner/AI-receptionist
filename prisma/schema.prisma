@@ -1,0 +1,213 @@
+// =============================================================================
+// NEXACORP AI Receptionist Platform - Prisma Schema
+// =============================================================================
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// =============================================================================
+// ENUMS
+// =============================================================================
+
+enum Role {
+  ADMIN
+  AGENT
+  VIEWER
+}
+
+enum Plan {
+  STARTER
+  PROFESSIONAL
+  ENTERPRISE
+}
+
+enum LeadStatus {
+  NEW
+  QUALIFIED
+  CONTACTED
+  SCHEDULED
+  CLOSED
+  LOST
+}
+
+enum Channel {
+  CHAT
+  PHONE
+  EMAIL
+  SMS
+}
+
+enum ConversationStatus {
+  ACTIVE
+  RESOLVED
+  ESCALATED
+}
+
+enum AppointmentStatus {
+  SCHEDULED
+  CONFIRMED
+  CANCELLED
+  COMPLETED
+}
+
+enum MessageRole {
+  USER
+  ASSISTANT
+  SYSTEM
+}
+
+// =============================================================================
+// MODELS
+// =============================================================================
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  name         String
+  passwordHash String
+  role         Role     @default(AGENT)
+  companyId    String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@index([companyId])
+  @@index([email])
+  @@map("users")
+}
+
+model Company {
+  id        String   @id @default(cuid())
+  name      String
+  plan      Plan     @default(STARTER)
+  apiKey    String   @unique @default(cuid())
+  aiPrompt  String?  @db.Text
+  voiceId   String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  users         User[]
+  leads         Lead[]
+  conversations Conversation[]
+  appointments  Appointment[]
+  subscription  Subscription?
+
+  @@index([apiKey])
+  @@map("companies")
+}
+
+model Lead {
+  id           String     @id @default(cuid())
+  firstName    String
+  lastName     String
+  email        String?
+  phone        String?
+  businessName String?
+  businessType String?
+  budget       String?
+  timeline     String?
+  message      String?    @db.Text
+  status       LeadStatus @default(NEW)
+  source       String?
+  score        Int        @default(0)
+  companyId    String
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  company       Company        @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  conversations Conversation[]
+  appointments  Appointment[]
+
+  @@index([companyId])
+  @@index([status])
+  @@index([email])
+  @@index([score])
+  @@map("leads")
+}
+
+model Conversation {
+  id           String             @id @default(cuid())
+  leadId       String?
+  companyId    String
+  channel      Channel
+  status       ConversationStatus @default(ACTIVE)
+  transcript   Json               @default("[]")
+  sentiment    Float?
+  duration     Int?
+  recordingUrl String?
+  summary      String?            @db.Text
+  createdAt    DateTime           @default(now())
+  updatedAt    DateTime           @updatedAt
+
+  lead     Lead?     @relation(fields: [leadId], references: [id], onDelete: SetNull)
+  company  Company   @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  messages Message[]
+
+  @@index([leadId])
+  @@index([companyId])
+  @@index([status])
+  @@index([channel])
+  @@map("conversations")
+}
+
+model Appointment {
+  id            String            @id @default(cuid())
+  leadId        String?
+  companyId     String
+  title         String
+  startTime     DateTime
+  endTime       DateTime
+  status        AppointmentStatus @default(SCHEDULED)
+  notes         String?           @db.Text
+  googleEventId String?
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
+
+  lead    Lead?   @relation(fields: [leadId], references: [id], onDelete: SetNull)
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@index([leadId])
+  @@index([companyId])
+  @@index([status])
+  @@index([startTime])
+  @@map("appointments")
+}
+
+model Message {
+  id             String      @id @default(cuid())
+  conversationId String
+  role           MessageRole
+  content        String      @db.Text
+  createdAt      DateTime    @default(now())
+
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@index([conversationId])
+  @@map("messages")
+}
+
+model Subscription {
+  id                 String   @id @default(cuid())
+  companyId          String   @unique
+  stripeCustomerId   String   @unique
+  stripePriceId      String
+  status             String
+  minutesUsed        Int      @default(0)
+  minutesLimit       Int      @default(100)
+  currentPeriodEnd   DateTime
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@index([stripeCustomerId])
+  @@index([status])
+  @@map("subscriptions")
+}
