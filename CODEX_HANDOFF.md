@@ -42,3 +42,6 @@ Constraints: keep commits small, one per item. After each phase, run npm run typ
 - Remote: https://github.com/JacobLiner/AI-receptionist
 - Branches: `claude/ai-receptionist-platform-AIwcp` (original build) and `claude/laughing-mendel-a560c6` (this handoff, plus AGENTS.md)
 - About 6.7k lines in `src/`, one feature commit, no tests
+
+## 5. Load your preferences into Codex (one time)
+Copy `CODEX_GLOBAL_AGENTS.md` to `~/.codex/AGENTS.md` (Windows: `%USERPROFILE%\.codex\AGENTS.md`). This repo's `AGENTS.md` also includes the same preferences.
